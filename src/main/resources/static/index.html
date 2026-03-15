@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NSE/BSE Swing Trade Analyzer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f1117;--bg2:#161b22;--bg3:#1c2230;
+  --card:#1e2535;--border:#2d3748;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --bull:#1D9E75;--bear:#D85A30;--neu:#BA7517;
+  --blue:#378ADD;--amber:#EF9F27;
+  --radius:10px;--radius-sm:6px;
+}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;min-height:100vh}
+a{color:var(--blue)}
+
+/* ── Header ── */
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;gap:12px}
+.logo{width:32px;height:32px;background:var(--bull);border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#fff;flex-shrink:0}
+.hdr-title{font-size:16px;font-weight:600}
+.hdr-sub{font-size:11px;color:var(--text3);margin-top:1px}
+
+/* ── Layout ── */
+.main{max-width:1200px;margin:0 auto;padding:20px}
+
+/* ── Search ── */
+.search-row{display:flex;gap:10px;margin-bottom:10px}
+.search-row input{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:var(--radius-sm);font-size:14px;font-family:monospace;letter-spacing:.5px;text-transform:uppercase;outline:none;transition:border .2s}
+.search-row input::placeholder{text-transform:none;letter-spacing:0;color:var(--text3)}
+.search-row input:focus{border-color:#378ADD55}
+.btn-analyze{background:var(--bull);color:#fff;border:none;padding:10px 22px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.btn-analyze:hover{opacity:.85}
+.btn-analyze:disabled{opacity:.4;cursor:default}
+.quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+.quick-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px}
+.qbtn{background:var(--bg2);border:1px solid var(--border);color:var(--text2);padding:3px 10px;border-radius:20px;font-size:11px;cursor:pointer;font-family:monospace;transition:all .15s}
+.qbtn:hover{border-color:#378ADD55;color:var(--text)}
+
+/* ── Error ── */
+.error-box{background:#2d1515;border:1px solid #5a2020;border-radius:var(--radius);padding:12px 16px;color:#f87171;font-size:13px;margin-bottom:16px}
+
+/* ── Loading ── */
+.loading{text-align:center;padding:60px 20px;color:var(--text2)}
+.spin{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--bull);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-step{font-size:12px;color:var(--text3);margin-top:6px}
+
+/* ── Stock header ── */
+.stock-hdr{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:12px}
+.co-name{font-size:18px;font-weight:700}
+.co-sub{font-size:11px;color:var(--text3);margin-top:2px}
+.sector-badge{display:inline-block;background:#1e2a3a;border:1px solid #2d4a6a;color:#7db5f0;padding:3px 10px;border-radius:20px;font-size:10px;margin-top:6px}
+.price-block{text-align:right}
+.price-big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.price-chg{font-size:13px;margin-top:3px}
+
+/* ── Metrics row ── */
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:12px}
+.metric{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
+.m-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.m-val{font-size:13px;font-weight:600}
+
+/* ── Main grid ── */
+.main-grid{display:grid;grid-template-columns:1fr 280px;gap:12px;margin-bottom:12px}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+
+/* ── Cards ── */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.card-title{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px}
+
+/* ── Charts ── */
+.chart-wrap{position:relative}
+
+/* ── Score panel ── */
+.score-big{font-size:52px;font-weight:700;line-height:1;margin:4px 0}
+.score-lbl{font-size:13px;font-weight:700;letter-spacing:2px}
+.score-sub{font-size:10px;color:var(--text3);margin-bottom:14px}
+.score-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.sf{background:var(--bg2);border-radius:var(--radius-sm);padding:8px 10px}
+.sf-lbl{font-size:9px;color:var(--text3);margin-bottom:3px;text-transform:uppercase;letter-spacing:.3px}
+.sf-val{font-size:11px;font-weight:600}
+.divider{height:1px;background:var(--border);margin:12px 0}
+
+/* ── RSI gauge ── */
+.rsi-num{font-size:26px;font-weight:700}
+.gauge{height:5px;background:linear-gradient(90deg,#1D9E75,#5DCAA5 25%,#BA7517 50%,#D85A30 75%,#993C1D);border-radius:3px;position:relative;margin:8px 0 4px}
+.gauge-pin{position:absolute;top:-6px;width:3px;height:17px;background:var(--text);border-radius:2px;transform:translateX(-50%)}
+.gauge-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-bottom:12px}
+
+/* ── Indicator rows ── */
+.ind-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+.ind-row:last-child{border-bottom:none}
+.ind-lbl{color:var(--text2)}
+.badge{padding:2px 8px;border-radius:12px;font-size:10px;font-weight:600}
+.b-bull{background:#0d2d1f;color:#34d399}.b-bear{background:#2d1515;color:#f87171}.b-neu{background:#2a2010;color:#fbbf24}
+
+/* ── Bottom grid ── */
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.bottom-grid{grid-template-columns:1fr}}
+
+/* ── Patterns ── */
+.pat-tag{display:inline-block;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:600;margin:2px}
+.pt-bull{background:#0d2d1f;color:#34d399}.pt-bear{background:#2d1515;color:#f87171}.pt-neu{background:#2a2010;color:#fbbf24}
+.pat-desc{font-size:11px;color:var(--text3);line-height:1.6;margin-top:6px}
+
+/* ── Analysis text ── */
+.analysis-text{font-size:12px;color:var(--text2);line-height:1.75}
+.disclaimer{font-size:10px;color:var(--text3);margin-top:12px;padding-top:10px;border-top:1px solid var(--border);line-height:1.6}
+
+/* ── Placeholder ── */
+.placeholder{text-align:center;padding:80px 20px;color:var(--text3)}
+.ph-icon{font-size:48px;margin-bottom:12px}
+.ph-title{font-size:18px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.ph-sub{font-size:13px;line-height:1.6}
+
+canvas{display:block;width:100%!important}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">↑</div>
+  <div>
+    <div class="hdr-title">NSE / BSE Swing Trade Analyzer</div>
+    <div class="hdr-sub">RSI · MACD · Bollinger Bands · Candlestick Patterns · Signal Score</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="search-row">
+    <input type="text" id="symInput" placeholder="Enter NSE/BSE symbol  e.g.  RELIANCE  TCS  INFY  HDFCBANK"
+           onkeydown="if(event.key==='Enter')analyze()"/>
+    <button class="btn-analyze" id="analyzeBtn" onclick="analyze()">Analyze →</button>
+  </div>
+
+  <div class="quick-row">
+    <span class="quick-lbl">Quick:</span>
+    <button class="qbtn" onclick="quick('RELIANCE')">RELIANCE</button>
+    <button class="qbtn" onclick="quick('TCS')">TCS</button>
+    <button class="qbtn" onclick="quick('HDFCBANK')">HDFCBANK</button>
+    <button class="qbtn" onclick="quick('INFY')">INFY</button>
+    <button class="qbtn" onclick="quick('WIPRO')">WIPRO</button>
+    <button class="qbtn" onclick="quick('ICICIBANK')">ICICIBANK</button>
+    <button class="qbtn" onclick="quick('TATAMOTORS')">TATAMOTORS</button>
+    <button class="qbtn" onclick="quick('BAJFINANCE')">BAJFINANCE</button>
+    <button class="qbtn" onclick="quick('SBIN')">SBIN</button>
+    <button class="qbtn" onclick="quick('LT')">LT</button>
+  </div>
+
+  <div id="errorBox" style="display:none" class="error-box"></div>
+
+  <div id="loading" style="display:none" class="loading">
+    <div class="spin"></div>
+    <div>Fetching live market data from NSE…</div>
+    <div class="load-step" id="loadStep">Contacting Yahoo Finance</div>
+  </div>
+
+  <div id="dashboard" style="display:none">
+
+    <div class="stock-hdr">
+      <div>
+        <div class="co-name" id="coName">—</div>
+        <div class="co-sub" id="coSub">—</div>
+        <div class="sector-badge" id="sector">—</div>
+      </div>
+      <div class="price-block">
+        <div class="price-big" id="price">—</div>
+        <div class="price-chg" id="priceChg">—</div>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><div class="m-lbl">Open</div><div class="m-val" id="mOpen">—</div></div>
+      <div class="metric"><div class="m-lbl">Day High</div><div class="m-val" style="color:var(--bull)" id="mHigh">—</div></div>
+      <div class="metric"><div class="m-lbl">Day Low</div><div class="m-val" style="color:var(--bear)" id="mLow">—</div></div>
+      <div class="metric"><div class="m-lbl">Volume</div><div class="m-val" id="mVol">—</div></div>
+      <div class="metric"><div class="m-lbl">52W High</div><div class="m-val" id="m52H">—</div></div>
+      <div class="metric"><div class="m-lbl">52W Low</div><div class="m-val" id="m52L">—</div></div>
+      <div class="metric"><div class="m-lbl">P/E Ratio</div><div class="m-val" id="mPE">—</div></div>
+      <div class="metric"><div class="m-lbl">Avg Volume</div><div class="m-val" id="mAvgVol">—</div></div>
+    </div>
+
+    <div class="main-grid">
+
+      <!-- Left: Charts -->
+      <div>
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">30-day price chart · Candles + Volume · Bollinger Bands (blue) · 20-SMA (amber)</div>
+          <div class="chart-wrap" style="height:250px">
+            <canvas id="priceCanvas"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px">
+            <div class="card-title" style="margin:0">RSI (14)</div>
+            <div class="card-title" style="margin:0">MACD (12,26,9)</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="chart-wrap" style="height:100px"><canvas id="rsiCanvas"></canvas></div>
+            <div class="chart-wrap" style="height:100px"><canvas id="macdCanvas"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Score + Indicators -->
+      <div class="card">
+        <div class="card-title">Swing signal score</div>
+        <div class="score-big" id="scoreNum">—</div>
+        <div class="score-lbl" id="scoreLbl">—</div>
+        <div class="score-sub">out of 100</div>
+        <div class="score-grid">
+          <div class="sf"><div class="sf-lbl">RSI Signal</div><div class="sf-val" id="sfRsi">—</div></div>
+          <div class="sf"><div class="sf-lbl">MACD</div><div class="sf-val" id="sfMacd">—</div></div>
+          <div class="sf"><div class="sf-lbl">MA Trend</div><div class="sf-val" id="sfTrend">—</div></div>
+          <div class="sf"><div class="sf-lbl">52W Position</div><div class="sf-val" id="sfRange">—</div></div>
+          <div class="sf"><div class="sf-lbl">Volume</div><div class="sf-val" id="sfVol">—</div></div>
+          <div class="sf"><div class="sf-lbl">Exchange</div><div class="sf-val" id="sfExch">—</div></div>
+        </div>
+        <div class="divider"></div>
+        <div class="card-title">RSI (14)</div>
+        <div class="rsi-num" id="rsiNum">—</div>
+        <div class="gauge"><div class="gauge-pin" id="gaugePin" style="left:50%"></div></div>
+        <div class="gauge-labels"><span style="color:var(--bull)">Oversold</span><span>50</span><span style="color:var(--bear)">Overbought</span></div>
+        <div class="card-title">Readings</div>
+        <div class="ind-row"><span class="ind-lbl">MACD</span><span class="badge" id="bMacd">—</span></div>
+        <div class="ind-row"><span class="ind-lbl">vs 20-SMA</span><span class="badge" id="bSma">—</span></div>
+        <div class="ind-row"><span class="ind-lbl">Bollinger Band</span><span class="badge" id="bBB">—</span></div>
+        <div class="ind-row"><span class="ind-lbl">Volume vs Avg</span><span class="badge" id="bVol">—</span></div>
+        <div class="ind-row"><span class="ind-lbl">Support</span><span style="font-weight:600;font-size:12px" id="suppLvl">—</span></div>
+        <div class="ind-row"><span class="ind-lbl">Resistance</span><span style="font-weight:600;font-size:12px" id="resLvl">—</span></div>
+      </div>
+    </div>
+
+    <div class="bottom-grid">
+      <div class="card">
+        <div class="card-title">Candlestick patterns — last 3 sessions</div>
+        <div id="patternsArea"><span style="font-size:11px;color:var(--text3)">No significant patterns detected.</span></div>
+        <div class="pat-desc" id="patDesc"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Swing trade analysis</div>
+        <div class="analysis-text" id="analysis">—</div>
+        <div class="disclaimer">⚠ For educational purposes only. Not financial advice. Technical indicators are based on historical data and do not guarantee future results. Always do your own research and consult a SEBI-registered advisor.</div>
+      </div>
+    </div>
+
+  </div><!-- end dashboard -->
+
+  <div id="placeholder" class="placeholder">
+    <div class="ph-icon">📈</div>
+    <div class="ph-title">NSE / BSE Swing Analyzer</div>
+    <div class="ph-sub">Enter any Nifty 50 or Sensex symbol above to get a full<br/>technical breakdown with buy/sell signal score.</div>
+  </div>
+
+</div><!-- end main -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const API = '/api/analyze';
+let rsiChart = null, macdChart = null;
+
+function quick(sym){ document.getElementById('symInput').value=sym; analyze(); }
+
+async function analyze(){
+  const sym = (document.getElementById('symInput').value||'').trim().toUpperCase();
+  if(!sym) return;
+
+  setLoading(true);
+  document.getElementById('errorBox').style.display='none';
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('placeholder').style.display='none';
+
+  const steps = ['Contacting Yahoo Finance…','Fetching 90-day OHLCV history…',
+                  'Computing RSI, MACD, Bollinger Bands…','Detecting candlestick patterns…',
+                  'Building signal score…'];
+  let si=0;
+  const iv = setInterval(()=>{ if(si<steps.length) document.getElementById('loadStep').textContent=steps[si++]; }, 1400);
+
+  try{
+    const res  = await fetch(`${API}/${sym}`);
+    const data = await res.json();
+    clearInterval(iv);
+    if(!res.ok){ showError(data.detail||data.error||'Unknown error'); return; }
+    render(data);
+    setLoading(false);
+    document.getElementById('dashboard').style.display='block';
+  } catch(e){
+    clearInterval(iv);
+    showError('Network error: '+e.message);
+  }
+}
+
+function setLoading(on){
+  document.getElementById('loading').style.display=on?'block':'none';
+  document.getElementById('analyzeBtn').disabled=on;
+}
+
+function showError(msg){
+  setLoading(false);
+  const el=document.getElementById('errorBox');
+  el.textContent='Error: '+msg;
+  el.style.display='block';
+  document.getElementById('placeholder').style.display='block';
+}
+
+const fmt = v => v ? '₹'+Number(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
+const fmtV = v => { if(!v)return'—'; if(v>=10000000)return(v/10000000).toFixed(2)+'Cr'; if(v>=100000)return(v/100000).toFixed(2)+'L'; return Number(v).toLocaleString('en-IN'); };
+
+function render(d){
+  const ind = d.indicators;
+
+  // Header
+  document.getElementById('coName').textContent   = d.companyName||d.symbol;
+  document.getElementById('coSub').textContent    = `${d.exchange}: ${d.symbol}`;
+  document.getElementById('sector').textContent   = d.sector||'Equity';
+  document.getElementById('price').textContent    = fmt(d.currentPrice);
+  const chgEl = document.getElementById('priceChg');
+  chgEl.textContent = `${d.change>=0?'+':''}${d.change.toFixed(2)} (${d.changePct>=0?'+':''}${d.changePct.toFixed(2)}%)`;
+  chgEl.style.color = d.change>=0?'var(--bull)':'var(--bear)';
+
+  // Metrics
+  setText('mOpen',  fmt(d.open));
+  setText('mHigh',  fmt(d.dayHigh));
+  setText('mLow',   fmt(d.dayLow));
+  setText('mVol',   fmtV(d.volume));
+  setText('m52H',   fmt(d.week52High));
+  setText('m52L',   fmt(d.week52Low));
+  setText('mPE',    d.peRatio>0 ? d.peRatio.toFixed(1)+'x' : '—');
+  setText('mAvgVol',fmtV(d.avgVolume));
+
+  // Score
+  const se = document.getElementById('scoreNum');
+  const le = document.getElementById('scoreLbl');
+  se.textContent = d.signalScore;
+  le.textContent = d.signalLabel;
+  se.style.color = d.signalColor;
+  le.style.color = d.signalColor;
+
+  // Sub-scores
+  const rsi = ind.rsiCurrent;
+  setColored('sfRsi',  rsi<30?'Oversold ↑':rsi>70?'Overbought ↓':rsi>50?'Bullish':'Neutral',
+             rsi<30||rsi<70&&rsi>45?'var(--bull)':rsi>70?'var(--bear)':'var(--neu)');
+  setColored('sfMacd', ind.macdBullish?'Bullish ↑':'Bearish ↓', ind.macdBullish?'var(--bull)':'var(--bear)');
+  const cpAboveSma = d.currentPrice>ind.sma20;
+  setColored('sfTrend',cpAboveSma?'Above SMA ↑':'Below SMA ↓', cpAboveSma?'var(--bull)':'var(--bear)');
+  const rp=ind.rangePosition;
+  setColored('sfRange',rp.toFixed(0)+'% of 52W', rp<40?'var(--bull)':rp>70?'var(--bear)':'var(--neu)');
+  setColored('sfVol',  ind.volumeRatio>1?'Above avg ↑':'Below avg', ind.volumeRatio>1?'var(--bull)':'var(--neu)');
+  setText('sfExch', d.exchange);
+
+  // RSI gauge
+  setText('rsiNum', rsi.toFixed(1));
+  document.getElementById('rsiNum').style.color=rsi<30?'var(--bull)':rsi>70?'var(--bear)':'var(--text)';
+  document.getElementById('gaugePin').style.left=Math.min(97,Math.max(3,rsi))+'%';
+
+  // Badges
+  setBadge('bMacd', ind.macdBullish?'Bullish':'Bearish', ind.macdBullish?'bull':'bear');
+  const smaD=((d.currentPrice-ind.sma20)/ind.sma20*100);
+  setBadge('bSma',  (smaD>=0?'Above +':'')+smaD.toFixed(1)+'%', smaD>=0?'bull':'bear');
+  const bbP=ind.bbPct;
+  setBadge('bBB',   bbP>80?'Near upper band':bbP<20?'Near lower band':'Mid band ('+bbP.toFixed(0)+'%)', bbP>80?'bear':bbP<20?'bull':'neu');
+  setBadge('bVol',  ind.highVolume?'Above avg ↑':'Below avg', ind.highVolume?'bull':'neu');
+  setText('suppLvl', fmt(d.supportLevel));
+  setText('resLvl',  fmt(d.resistanceLevel));
+
+  // Patterns
+  const pa = document.getElementById('patternsArea');
+  const pd = document.getElementById('patDesc');
+  if(!d.patterns||d.patterns.length===0){
+    pa.innerHTML='<span style="font-size:11px;color:var(--text3)">No significant patterns in last 3 sessions.</span>';
+    pd.textContent='';
+  } else {
+    pa.innerHTML=d.patterns.map(p=>`<span class="pat-tag pt-${p.bias.toLowerCase()}">${p.name}</span>`).join('');
+    pd.textContent=d.patterns.map(p=>p.name+': '+p.description).join(' · ');
+  }
+
+  // Analysis text
+  setText('analysis', d.analysisText);
+
+  // Charts
+  setTimeout(()=>{
+    drawCandles(d.candles, ind.bbUpperSeries, ind.bbLowerSeries, ind.sma20Series);
+    drawRSI(ind.rsiSeries);
+    drawMACD(ind.macdSeries, ind.signalSeries, ind.histogramSeries);
+  }, 60);
+}
+
+function setText(id,v){ document.getElementById(id).textContent=v; }
+function setColored(id,txt,col){ const el=document.getElementById(id); el.textContent=txt; el.style.color=col; }
+function setBadge(id,txt,type){ const el=document.getElementById(id); el.textContent=txt; el.className='badge b-'+type; }
+
+// ── Price canvas (custom candles + volume + BB + SMA) ─────────────────────
+function drawCandles(candles, bbUp, bbLo, sma20){
+  const cv=document.getElementById('priceCanvas');
+  const rect=cv.getBoundingClientRect();
+  const dpr=window.devicePixelRatio||1;
+  cv.width=Math.round(rect.width*dpr);
+  cv.height=Math.round(rect.height*dpr);
+  const ctx=cv.getContext('2d');
+  ctx.save(); ctx.scale(dpr,dpr);
+  const W=rect.width, H=rect.height;
+  const PL=8,PR=60,PT=10,PB=22,VH=H*.16,CH=H-PT-PB-VH-6,CW=W-PL-PR;
+
+  const allVals=candles.flatMap(c=>[c.high,c.low]);
+  const mn=Math.min(...allVals)*.998, mx=Math.max(...allVals)*1.002;
+  const mvol=Math.max(...candles.map(c=>c.volume));
+
+  const cw=Math.max(2,(CW/candles.length)*.62);
+  const xAt=i=>PL+(i+.5)*(CW/candles.length);
+  const yAt=p=>PT+CH*(1-(p-mn)/(mx-mn));
+
+  // Grid
+  for(let i=0;i<=5;i++){
+    const p=mn+(mx-mn)*i/5, y=yAt(p);
+    ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.lineWidth=.5;
+    ctx.beginPath(); ctx.moveTo(PL,y); ctx.lineTo(W-PR,y); ctx.stroke();
+    ctx.fillStyle='rgba(148,163,184,0.6)'; ctx.font='9px monospace'; ctx.textAlign='right';
+    ctx.fillText('₹'+Math.round(p).toLocaleString('en-IN'),W-2,y+3);
+  }
+
+  // Bollinger Bands
+  const bbOff=candles.length-bbUp.length;
+  if(bbUp.length>0){
+    ['rgba(55,138,221,.35)','rgba(55,138,221,.35)'].forEach((c,li)=>{
+      const arr=li===0?bbUp:bbLo;
+      ctx.beginPath(); arr.forEach((v,i)=>{ const x=xAt(i+bbOff),y=yAt(v); i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+      ctx.strokeStyle=c; ctx.lineWidth=1; ctx.stroke();
+    });
+    ctx.beginPath();
+    bbUp.forEach((v,i)=>{ const x=xAt(i+bbOff); i===0?ctx.moveTo(x,yAt(v)):ctx.lineTo(x,yAt(v)); });
+    for(let i=bbLo.length-1;i>=0;i--) ctx.lineTo(xAt(i+bbOff),yAt(bbLo[i]));
+    ctx.closePath(); ctx.fillStyle='rgba(55,138,221,.05)'; ctx.fill();
+  }
+
+  // SMA-20
+  const smaOff=candles.length-sma20.length;
+  if(sma20.length>0){
+    ctx.beginPath(); sma20.forEach((v,i)=>{ const x=xAt(i+smaOff),y=yAt(v); i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+    ctx.strokeStyle='rgba(239,159,39,.8)'; ctx.lineWidth=1.5; ctx.stroke();
+  }
+
+  // Candles
+  candles.forEach((c,i)=>{
+    const x=xAt(i), bull=c.close>=c.open, col=bull?'#1D9E75':'#D85A30';
+    ctx.strokeStyle=col; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,yAt(c.high)); ctx.lineTo(x,yAt(c.low)); ctx.stroke();
+    const bT=yAt(Math.max(c.open,c.close)), bB=yAt(Math.min(c.open,c.close));
+    ctx.fillStyle=col; ctx.fillRect(x-cw/2,bT,cw,Math.max(1,bB-bT));
+  });
+
+  // Volume
+  const vy=PT+CH+6;
+  candles.forEach((c,i)=>{
+    const x=xAt(i), bull=c.close>=c.open, bh=(c.volume/mvol)*VH;
+    ctx.fillStyle=bull?'rgba(29,158,117,.22)':'rgba(216,90,48,.22)';
+    ctx.fillRect(x-cw/2,vy+VH-bh,cw,bh);
+  });
+
+  // X-axis labels
+  ctx.fillStyle='rgba(100,116,139,.7)'; ctx.font='9px monospace'; ctx.textAlign='center';
+  candles.forEach((c,i)=>{ if(i%5===0||i===candles.length-1) ctx.fillText(c.date,xAt(i),H-5); });
+
+  ctx.restore();
+}
+
+function drawRSI(rsiData){
+  if(rsiChart){ rsiChart.destroy(); rsiChart=null; }
+  const ctx=document.getElementById('rsiCanvas').getContext('2d');
+  const lbs=rsiData.map((_,i)=>i);
+  rsiChart=new Chart(ctx,{type:'line',data:{labels:lbs,datasets:[
+    {data:rsiData,borderColor:'#7db5f0',borderWidth:1.5,pointRadius:0,tension:.35,fill:false},
+    {data:new Array(rsiData.length).fill(70),borderColor:'rgba(216,90,48,.45)',borderWidth:.8,pointRadius:0,borderDash:[3,3],fill:false},
+    {data:new Array(rsiData.length).fill(30),borderColor:'rgba(29,158,117,.45)',borderWidth:.8,pointRadius:0,borderDash:[3,3],fill:false}
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'RSI: '+Number(c.raw).toFixed(1)}}},
+    scales:{x:{display:false},y:{min:0,max:100,ticks:{stepSize:25,font:{size:9},color:'#64748b'},
+      grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}}}}});
+}
+
+function drawMACD(ml,sl,hist){
+  if(macdChart){ macdChart.destroy(); macdChart=null; }
+  const ctx=document.getElementById('macdCanvas').getContext('2d');
+  const lbs=ml.map((_,i)=>i);
+  macdChart=new Chart(ctx,{type:'bar',data:{labels:lbs,datasets:[
+    {type:'bar',data:hist,backgroundColor:hist.map(v=>v>=0?'rgba(29,158,117,.5)':'rgba(216,90,48,.5)'),borderWidth:0},
+    {type:'line',data:ml,borderColor:'#378ADD',borderWidth:1.5,pointRadius:0,tension:.35,order:1,fill:false},
+    {type:'line',data:sl,borderColor:'#D85A30',borderWidth:1,pointRadius:0,tension:.35,order:0,fill:false}
+  ]},options:{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{x:{display:false},y:{ticks:{font:{size:9},color:'#64748b',maxTicksLimit:4},
+      grid:{color:'rgba(255,255,255,0.05)'},border:{display:false}}}}});
+}
+</script>
+</body>
+</html>
